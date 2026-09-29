@@ -26,16 +26,25 @@ local plugins = {
   { src = 'https://github.com/folke/lazydev.nvim' },
 
   -- Completion
-  { src = 'https://github.com/L3MON4D3/LuaSnip', build = 'make install_jsregexp' },
+  {
+    src = 'https://github.com/L3MON4D3/LuaSnip',
+    build = 'make install_jsregexp',
+  },
   { src = 'https://github.com/saghen/blink.cmp' },
 
   -- Treesitter
-  { src = 'https://github.com/nvim-treesitter/nvim-treesitter', build = ':TSUpdate' },
+  {
+    src = 'https://github.com/nvim-treesitter/nvim-treesitter',
+    build = ':TSUpdate',
+  },
 
   -- Telescope
   { src = 'https://github.com/nvim-telescope/telescope.nvim' },
   { src = 'https://github.com/nvim-telescope/telescope-ui-select.nvim' },
-  { src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
+  {
+    src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim',
+    build = 'make',
+  },
 
   -- Formatting
   { src = 'https://github.com/stevearc/conform.nvim' },
@@ -48,14 +57,24 @@ local plugins = {
   { src = 'https://github.com/NMAC427/guess-indent.nvim' },
   { src = 'https://github.com/windwp/nvim-autopairs' },
   { src = 'https://github.com/folke/which-key.nvim' },
+  -- {
+  --   src = 'https://github.com/obsidian-nvim/obsidian.nvim',
+  --   version = vim.version.range '*',
+  -- },
 
   -- Theme
-  { src = 'https://github.com/catppuccin/nvim', name = 'catppuccin.nvim' },
+  {
+    src = 'https://github.com/catppuccin/nvim',
+    name = 'catppuccin.nvim',
+  },
 }
 
 -- Only install telescope-fzf-native when make is available
 if vim.fn.executable 'make' == 1 then
-  table.insert(plugins, { src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim', build = 'make' })
+  table.insert(plugins, {
+    src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim',
+    build = 'make',
+  })
 end
 
 -- Only install devicons when a Nerd Font is available
@@ -76,6 +95,7 @@ require 'plugins.gitsigns'
 require 'plugins.telescope'
 require 'plugins.mini'
 require 'plugins.misc'
+-- require 'plugins.obsidian'
 
 -- :help modeline
 -- vim: ts=2 sts=2 sw=2 et

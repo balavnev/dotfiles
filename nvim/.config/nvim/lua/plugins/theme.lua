@@ -1,5 +1,10 @@
 require('catppuccin').setup {
-  flavour = 'mocha',
+  flavour = 'auto',
+  transparent_background = true,
+  background = {
+    light = 'latte',
+    dark = 'mocha',
+  },
   float = {
     transparent = true,
     solid = false,

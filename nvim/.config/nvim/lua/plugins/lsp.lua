@@ -222,8 +222,31 @@ local servers = {
       },
     },
   },
-  pyright = {},
-  ruff = {},
+  -- basedpyright: type checking, hover/docs, go-to-def, etc. (like gopls/clangd)
+  basedpyright = {
+    settings = {
+      basedpyright = {
+        -- Opt out of things Ruff handles better
+        disableOrganizeImports = true,
+        analysis = {
+          typeCheckingMode = 'standard',
+          diagnosticMode = 'openFilesOnly',
+          -- Ruff owns unused-import/variable diagnostics
+          diagnosticSeverityOverrides = {
+            reportUnusedImport = 'none',
+            reportUnusedVariable = 'none',
+          },
+        },
+      },
+    },
+  },
+  -- ruff: fast linting + formatting (like clang-tidy alongside clangd)
+  ruff = {
+    on_attach = function(client, bufnr)
+      -- basedpyright provides hover; avoid the two fighting over it
+      client.server_capabilities.hoverProvider = false
+    end,
+  },
   lua_ls = {
     settings = {
       Lua = {
