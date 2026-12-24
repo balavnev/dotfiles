@@ -97,3 +97,9 @@ vim.o.scrolloff = 10
 -- instead raise a dialog asking if you wish to save the current file(s)
 -- See :help 'confirm'
 vim.o.confirm = true
+
+-- Native folding (treesitter by default, upgraded to LSP folding on LspAttach)
+vim.o.foldmethod = 'expr'
+vim.o.foldexpr = vim.treesitter.foldexpr
+vim.o.foldlevel = 99
+vim.o.foldlevelstart = 99

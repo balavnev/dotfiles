@@ -7,6 +7,13 @@ vim.g.maplocalleader = ' '
 -- Set nerd font setting
 vim.g.have_nerd_font = false
 
+-- Enable Neovim's experimental built-in UI2 (cmdline + messages without hit-enter prompts).
+-- Comment out this line to return to the legacy cmdline/message UI.
+require('vim._core.ui2').enable {}
+
+-- Built-in undotree plugin (:Undotree)
+vim.cmd.packadd 'nvim.undotree'
+
 -- Load core configuration
 require 'vim-options'
 require 'keymaps'

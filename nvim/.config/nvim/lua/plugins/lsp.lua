@@ -104,6 +104,13 @@ vim.api.nvim_create_autocmd('LspAttach', {
         vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf })
       end, '[T]oggle Inlay [H]ints')
     end
+
+    -- Prefer LSP folding + highlighted foldtext when the server supports foldingRange
+    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_foldingRange, event.buf) then
+      local win = vim.api.nvim_get_current_win()
+      vim.wo[win][0].foldexpr = vim.lsp.foldexpr
+      vim.wo[win][0].foldtext = vim.lsp.foldtext
+    end
   end,
 })
 
@@ -121,12 +128,21 @@ vim.diagnostic.config {
       [vim.diagnostic.severity.HINT] = 'H', --'󰌶 ',
     },
   } or {},
-  virtual_text = {
-    source = 'if_many',
-    spacing = 2,
-    prefix = '!',
+  virtual_text = false,
+  virtual_lines = {
+    current_line = true,
+    overflow = 'wrap',
   },
 }
+
+vim.keymap.set('n', '<leader>td', function()
+  local cfg = vim.diagnostic.config()
+  local use_lines = not (cfg and cfg.virtual_lines)
+  vim.diagnostic.config {
+    virtual_lines = use_lines and { current_line = true, overflow = 'wrap' } or false,
+    virtual_text = (not use_lines) and { source = 'if_many', spacing = 2, prefix = '!' } or false,
+  }
+end, { desc = '[T]oggle [D]iagnostic virtual lines / text' })
 
 -- LSP servers and clients are able to communicate to each other what features they support.
 --  By default, Neovim doesn't support everything that is in the LSP specification.
