@@ -118,24 +118,38 @@ local additional_groups = {
   'BlinkCmpLabelDescription',
 }
 
+local function clear_bg(group)
+  local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+  if next(hl) ~= nil then
+    hl.bg = nil
+    hl.ctermbg = nil
+    vim.api.nvim_set_hl(0, group, hl)
+  end
+end
+
 local function apply_blink_kind_transparency()
   for _, group in ipairs(kind_groups) do
-    vim.api.nvim_set_hl(0, group, { bg = 'NONE', ctermbg = 'NONE' })
+    clear_bg(group)
   end
 
   for _, group in ipairs(additional_groups) do
-    vim.api.nvim_set_hl(0, group, { bg = 'NONE', ctermbg = 'NONE' })
+    clear_bg(group)
   end
 end
 
 -- Run immediately so :source works; also register for startup and colorscheme changes
 apply_blink_kind_transparency()
+local blink_hl_group = vim.api.nvim_create_augroup('blink-kind-transparency', { clear = true })
 -- Blink defers its own highlight init via vim.schedule, so we schedule after VimEnter
 -- to ensure we run after blink's deferred setup has completed
 vim.api.nvim_create_autocmd('VimEnter', {
+  group = blink_hl_group,
   callback = function()
     vim.schedule(apply_blink_kind_transparency)
   end,
 })
 -- Re-apply if the colorscheme changes later
-vim.api.nvim_create_autocmd('ColorScheme', { callback = apply_blink_kind_transparency })
+vim.api.nvim_create_autocmd('ColorScheme', {
+  group = blink_hl_group,
+  callback = apply_blink_kind_transparency,
+})

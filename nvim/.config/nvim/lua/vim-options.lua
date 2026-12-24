@@ -1,9 +1,7 @@
 -- Set the default shell to be zsh
-local handle = io.popen 'which zsh'
-local path = handle:read('*a'):gsub('%s+$', '')
-handle:close()
-if path ~= '' then
-  vim.o.shell = path
+local zsh = vim.fn.exepath 'zsh'
+if zsh ~= '' then
+  vim.o.shell = zsh
 end
 
 -- Set conceallevel to 0, .md files are set to 2 in the ftplugin/markdown.lua
@@ -99,3 +97,9 @@ vim.o.scrolloff = 10
 -- instead raise a dialog asking if you wish to save the current file(s)
 -- See :help 'confirm'
 vim.o.confirm = true
+
+-- Native folding (treesitter by default, upgraded to LSP folding on LspAttach)
+vim.o.foldmethod = 'expr'
+vim.o.foldexpr = vim.treesitter.foldexpr
+vim.o.foldlevel = 99
+vim.o.foldlevelstart = 99

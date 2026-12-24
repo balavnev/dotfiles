@@ -32,16 +32,10 @@ vim.api.nvim_create_autocmd('LspAttach', {
     -- for LSP related items. It sets the mode, buffer and description for us each time.
     local map = function(keys, func, desc, mode)
       mode = mode or 'n'
-      vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = 'LSP: ' .. desc })
+      vim.keymap.set(mode, keys, func, { buf = event.buf, desc = 'LSP: ' .. desc })
     end
 
-    -- Rename the variable under your cursor.
-    --  Most Language Servers support renaming across files, etc.
-    map('grn', vim.lsp.buf.rename, '[R]e[n]ame')
-
-    -- Execute a code action, usually your cursor needs to be on top of an error
-    -- or a suggestion from your LSP for this to activate.
-    map('gra', vim.lsp.buf.code_action, '[G]oto Code [A]ction', { 'n', 'x' })
+    -- Note: grn (rename) and gra (code_action) use Neovim's built-in defaults.
 
     -- Find references for the word under your cursor.
     map('grr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
@@ -72,39 +66,22 @@ vim.api.nvim_create_autocmd('LspAttach', {
     --  the definition of its *type*, not where it was *defined*.
     map('grt', require('telescope.builtin').lsp_type_definitions, '[G]oto [T]ype Definition')
 
-    -- TODO: this kind of client call is deprecated and useless.
-    -- So needs to be actually replaced with client.supports_method, neovim 0.12 supports it all fine
-    -- as is, no need to do this shit below.
-    --
-    -- This function resolves a difference between neovim nightly (version 0.11) and stable (version 0.10)
-    ---@param client vim.lsp.Client
-    ---@param method vim.lsp.protocol.Method
-    ---@param bufnr? integer some lsp support methods only in specific files
-    ---@return boolean
-    local function client_supports_method(client, method, bufnr)
-      if vim.fn.has 'nvim-0.11' == 1 then
-        return client:supports_method(method, bufnr)
-      else
-        return client.supports_method(method, { bufnr = bufnr })
-      end
-    end
-
     -- The following two autocommands are used to highlight references of the
     -- word under your cursor when your cursor rests there for a little while.
     --    See `:help CursorHold` for information about when this is executed
     --
     -- When you move your cursor, the highlights will be cleared (the second autocommand).
     local client = vim.lsp.get_client_by_id(event.data.client_id)
-    if client and client_supports_method(client, vim.lsp.protocol.Methods.textDocument_documentHighlight, event.buf) then
+    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight, event.buf) then
       local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
       vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-        buffer = event.buf,
+        buf = event.buf,
         group = highlight_augroup,
         callback = vim.lsp.buf.document_highlight,
       })
 
       vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-        buffer = event.buf,
+        buf = event.buf,
         group = highlight_augroup,
         callback = vim.lsp.buf.clear_references,
       })
@@ -113,7 +90,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
         group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
         callback = function(event2)
           vim.lsp.buf.clear_references()
-          vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buffer = event2.buf }
+          vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buf = event2.buf }
         end,
       })
     end
@@ -122,10 +99,17 @@ vim.api.nvim_create_autocmd('LspAttach', {
     -- code, if the language server you are using supports them
     --
     -- This may be unwanted, since they displace some of your code
-    if client and client_supports_method(client, vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf) then
+    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf) then
       map('<leader>th', function()
         vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf })
       end, '[T]oggle Inlay [H]ints')
+    end
+
+    -- Prefer LSP folding + highlighted foldtext when the server supports foldingRange
+    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_foldingRange, event.buf) then
+      local win = vim.api.nvim_get_current_win()
+      vim.wo[win][0].foldexpr = vim.lsp.foldexpr
+      vim.wo[win][0].foldtext = vim.lsp.foldtext
     end
   end,
 })
@@ -144,21 +128,21 @@ vim.diagnostic.config {
       [vim.diagnostic.severity.HINT] = 'H', --'󰌶 ',
     },
   } or {},
-  virtual_text = {
-    source = 'if_many',
-    spacing = 2,
-    prefix = '!',
-    format = function(diagnostic)
-      local diagnostic_message = {
-        [vim.diagnostic.severity.ERROR] = diagnostic.message,
-        [vim.diagnostic.severity.WARN] = diagnostic.message,
-        [vim.diagnostic.severity.INFO] = diagnostic.message,
-        [vim.diagnostic.severity.HINT] = diagnostic.message,
-      }
-      return diagnostic_message[diagnostic.severity]
-    end,
+  virtual_text = false,
+  virtual_lines = {
+    current_line = true,
+    overflow = 'wrap',
   },
 }
+
+vim.keymap.set('n', '<leader>td', function()
+  local cfg = vim.diagnostic.config()
+  local use_lines = not (cfg and cfg.virtual_lines)
+  vim.diagnostic.config {
+    virtual_lines = use_lines and { current_line = true, overflow = 'wrap' } or false,
+    virtual_text = (not use_lines) and { source = 'if_many', spacing = 2, prefix = '!' } or false,
+  }
+end, { desc = '[T]oggle [D]iagnostic virtual lines / text' })
 
 -- LSP servers and clients are able to communicate to each other what features they support.
 --  By default, Neovim doesn't support everything that is in the LSP specification.
@@ -194,7 +178,6 @@ local servers = {
   rust_analyzer = {
     settings = {
       ['rust-analyzer'] = {
-        capabilities = capabilities,
         cargo = { allFeatures = true },
         check = {
           command = 'clippy',
@@ -222,8 +205,31 @@ local servers = {
       },
     },
   },
-  pyright = {},
-  ruff = {},
+  -- basedpyright: type checking, hover/docs, go-to-def, etc. (like gopls/clangd)
+  basedpyright = {
+    settings = {
+      basedpyright = {
+        -- Opt out of things Ruff handles better
+        disableOrganizeImports = true,
+        analysis = {
+          typeCheckingMode = 'standard',
+          diagnosticMode = 'openFilesOnly',
+          -- Ruff owns unused-import/variable diagnostics
+          diagnosticSeverityOverrides = {
+            reportUnusedImport = 'none',
+            reportUnusedVariable = 'none',
+          },
+        },
+      },
+    },
+  },
+  -- ruff: fast linting + formatting (like clang-tidy alongside clangd)
+  ruff = {
+    on_attach = function(client, bufnr)
+      -- basedpyright provides hover; avoid the two fighting over it
+      client.server_capabilities.hoverProvider = false
+    end,
+  },
   lua_ls = {
     settings = {
       Lua = {
@@ -244,10 +250,13 @@ local servers = {
 local ensure_installed = vim.tbl_keys(servers or {})
 vim.list_extend(ensure_installed, {
   'stylua', -- Used to format Lua code
+  'goimports',
+  'gofumpt',
+  'clang-format',
 })
 require('mason-tool-installer').setup { ensure_installed = ensure_installed }
+vim.lsp.config('*', { capabilities = capabilities })
 for server_name, server_config in pairs(servers) do
-  server_config.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server_config.capabilities or {})
   vim.lsp.config(server_name, server_config)
   vim.lsp.enable(server_name)
 end

@@ -7,6 +7,13 @@ vim.g.maplocalleader = ' '
 -- Set nerd font setting
 vim.g.have_nerd_font = false
 
+-- Enable Neovim's experimental built-in UI2 (cmdline + messages without hit-enter prompts).
+-- Comment out this line to return to the legacy cmdline/message UI.
+require('vim._core.ui2').enable {}
+
+-- Built-in undotree plugin (:Undotree)
+vim.cmd.packadd 'nvim.undotree'
+
 -- Load core configuration
 require 'vim-options'
 require 'keymaps'
@@ -26,16 +33,15 @@ local plugins = {
   { src = 'https://github.com/folke/lazydev.nvim' },
 
   -- Completion
-  { src = 'https://github.com/L3MON4D3/LuaSnip', build = 'make install_jsregexp' },
+  { src = 'https://github.com/L3MON4D3/LuaSnip' },
   { src = 'https://github.com/saghen/blink.cmp' },
 
   -- Treesitter
-  { src = 'https://github.com/nvim-treesitter/nvim-treesitter', build = ':TSUpdate' },
+  { src = 'https://github.com/nvim-treesitter/nvim-treesitter' },
 
   -- Telescope
   { src = 'https://github.com/nvim-telescope/telescope.nvim' },
   { src = 'https://github.com/nvim-telescope/telescope-ui-select.nvim' },
-  { src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
 
   -- Formatting
   { src = 'https://github.com/stevearc/conform.nvim' },
@@ -50,18 +56,44 @@ local plugins = {
   { src = 'https://github.com/folke/which-key.nvim' },
 
   -- Theme
-  { src = 'https://github.com/catppuccin/nvim', name = 'catppuccin.nvim' },
+  {
+    src = 'https://github.com/catppuccin/nvim',
+    name = 'catppuccin.nvim',
+  },
 }
 
 -- Only install telescope-fzf-native when make is available
 if vim.fn.executable 'make' == 1 then
-  table.insert(plugins, { src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim', build = 'make' })
+  table.insert(plugins, {
+    src = 'https://github.com/nvim-telescope/telescope-fzf-native.nvim',
+  })
 end
 
 -- Only install devicons when a Nerd Font is available
 if vim.g.have_nerd_font then
   table.insert(plugins, { src = 'https://github.com/nvim-tree/nvim-web-devicons' })
 end
+
+-- Run build/update hooks when vim.pack installs or updates plugins
+vim.api.nvim_create_autocmd('PackChanged', {
+  group = vim.api.nvim_create_augroup('pack-build-hooks', { clear = true }),
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if kind ~= 'install' and kind ~= 'update' then
+      return
+    end
+    if name == 'LuaSnip' and vim.fn.executable 'make' == 1 then
+      vim.system({ 'make', 'install_jsregexp' }, { cwd = ev.data.path })
+    elseif name == 'telescope-fzf-native.nvim' and vim.fn.executable 'make' == 1 then
+      vim.system({ 'make' }, { cwd = ev.data.path })
+    elseif name == 'nvim-treesitter' then
+      if not ev.data.active then
+        vim.cmd.packadd 'nvim-treesitter'
+      end
+      vim.cmd 'TSUpdate'
+    end
+  end,
+})
 
 vim.pack.add(plugins)
 
