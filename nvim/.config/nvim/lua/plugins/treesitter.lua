@@ -1,49 +1,50 @@
--- Register the FileType autocmd before treesitter setup so it is in place
--- when treesitter processes any file type events during or after startup.
--- NOTE: only start highlighting here — indentation is handled by
--- nvim-treesitter's indent module (configured below), not manually.
+-- [[ Configure Treesitter ]] See :help nvim-treesitter
+-- nvim-treesitter (main branch) only handles parser installation/queries;
+-- highlighting and indentation are enabled via Neovim's built-in FileType hook.
+local ts = require 'nvim-treesitter'
+
+ts.setup()
+ts.install {
+  'bash',
+  'c',
+  'diff',
+  'go',
+  'html',
+  'lua',
+  'luadoc',
+  'markdown',
+  'markdown_inline',
+  'python',
+  'query',
+  'rust',
+  'vim',
+  'vimdoc',
+}
+
+local highlight_disable = { csv = true }
+local indent_disable = {
+  ruby = true,
+  -- Treesitter's Lua indent returns wrong values in some contexts (e.g. 'o'
+  -- on a new line), so fall back to Neovim's built-in Lua indentation.
+  lua = true,
+}
+
 vim.api.nvim_create_autocmd('FileType', {
-  callback = function()
-    pcall(vim.treesitter.start)
+  group = vim.api.nvim_create_augroup('treesitter-start', { clear = true }),
+  callback = function(event)
+    local ft = vim.bo[event.buf].filetype
+
+    if not highlight_disable[ft] then
+      pcall(vim.treesitter.start, event.buf)
+    end
+
+    -- Preserve vim regex highlighting for languages that depend on it for indent rules.
+    if ft == 'ruby' then
+      vim.bo[event.buf].syntax = 'on'
+    end
+
+    if not indent_disable[ft] and vim.treesitter.highlighter.active[event.buf] then
+      vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
   end,
 })
-
--- [[ Configure Treesitter ]] See :help nvim-treesitter
-require('nvim-treesitter').setup {
-  ensure_installed = {
-    'bash',
-    'c',
-    'diff',
-    'go',
-    'html',
-    'lua',
-    'luadoc',
-    'markdown',
-    'markdown_inline',
-    'python',
-    'query',
-    'rust',
-    'vim',
-    'vimdoc',
-  },
-
-  -- Autoinstall languages that are not installed
-  auto_install = true,
-  highlight = {
-    enable = true,
-    -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-    --  If you are experiencing weird indenting issues, add the language to
-    --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-    additional_vim_regex_highlighting = { 'ruby' },
-    disable = { 'csv' },
-  },
-  indent = {
-    enable = true,
-    disable = {
-      'ruby',
-      -- Treesitter's Lua indent returns wrong values in some contexts (e.g. 'o'
-      -- on a new line), so fall back to Neovim's built-in Lua indentation.
-      'lua',
-    },
-  },
-}
